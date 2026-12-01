@@ -37,6 +37,7 @@ import { moduleUrlToFilePath } from '../server/moduleUrl'
 import {
   bareImportRE,
   createDebugger,
+  decodeSpecifierPath,
   deepImportRE,
   getNpmPackageName,
   injectQuery,
@@ -387,6 +388,52 @@ export function oxcResolvePlugin(
       },
     ),
   ]
+}
+
+const percentDecodedResolveKey = 'vite:percent-decoded'
+
+/**
+ * Import specifiers are URLs, so a file named `logo-10%.png` is imported as
+ * `./logo-10%25.png` and `space dir/a.js` as `./space%20dir/a.js`.
+ * This plugin is added after all other plugins, so the specifier is still
+ * resolved as a literal path first by every plugin and only when that fails,
+ * the specifier is resolved again with its path part decoded.
+ */
+export function percentDecodedResolvePlugin(): Plugin {
+  return {
+    name: 'vite:resolve-percent-decoded',
+    resolveId: {
+      filter: { id: /%/ },
+      async handler(id, importer, options) {
+        if (options.custom?.[percentDecodedResolveKey]) return
+
+        // only relative and root-relative URLs (not protocol-relative URLs,
+        // bare specifiers or absolute paths within root)
+        const { root } = this.environment.config
+        if (
+          !relativePrefixRE.test(id) &&
+          !(
+            id[0] === '/' &&
+            id[1] !== '/' &&
+            !id.startsWith(withTrailingSlash(root))
+          )
+        ) {
+          return
+        }
+
+        const { file, postfix } = splitFileAndPostfix(id)
+        const decodedFile = decodeSpecifierPath(file)
+        if (decodedFile === undefined || decodedFile === file) return
+
+        return await this.resolve(decodedFile + postfix, importer, {
+          kind: options.kind,
+          isEntry: options.isEntry,
+          custom: { ...options.custom, [percentDecodedResolveKey]: true },
+          skipSelf: true,
+        })
+      },
+    },
+  }
 }
 
 function optimizerResolvePlugin(

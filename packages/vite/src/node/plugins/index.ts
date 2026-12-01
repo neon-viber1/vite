@@ -37,7 +37,7 @@ import {
   createIdFilter,
 } from './pluginFilter'
 import { preAliasPlugin } from './preAlias'
-import { oxcResolvePlugin } from './resolve'
+import { oxcResolvePlugin, percentDecodedResolvePlugin } from './resolve'
 import { wasmHelperPlugin } from './wasm'
 import { webWorkerPlugin } from './worker'
 import { workerImportMetaUrlPlugin } from './workerImportMetaUrl'
@@ -149,6 +149,9 @@ export async function resolvePlugins(
     ...postPlugins,
 
     ...buildPlugins.post,
+
+    // runs after every other resolver so that literal paths are tried first
+    percentDecodedResolvePlugin(),
 
     // internal server-only plugins are always applied after everything else
     clientInjectionsPlugin(config),

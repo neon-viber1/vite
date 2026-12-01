@@ -391,3 +391,63 @@ describe('alias replacement with $ patterns', () => {
     )
   })
 })
+
+describe('percent-encoded specifiers', () => {
+  const fixtureDir = join(import.meta.dirname, 'fixtures/percent-encoded')
+  const importer = normalizePath(join(fixtureDir, 'entry.js'))
+
+  async function createResolver() {
+    const server = await createServer({
+      configFile: false,
+      root: fixtureDir,
+      logLevel: 'error',
+      optimizeDeps: {
+        noDiscovery: true,
+        include: [],
+      },
+      server: {
+        middlewareMode: true,
+        ws: false,
+      },
+    })
+    onTestFinished(() => server.close())
+    return async (id: string) =>
+      (await server.environments.client.pluginContainer.resolveId(id, importer))
+        ?.id
+  }
+
+  const fixture = (file: string) => normalizePath(join(fixtureDir, file))
+
+  test('resolves the decoded path when the literal path does not exist', async () => {
+    const resolve = await createResolver()
+    expect(await resolve('./b%25.js')).toBe(fixture('b%.js'))
+    expect(await resolve('./b%25.js?query#hash')).toBe(
+      fixture('b%.js') + '?query#hash',
+    )
+    expect(await resolve('./sub/space%20name.js')).toBe(
+      fixture('sub/space name.js'),
+    )
+    expect(await resolve('./sub%2Fspace%20name.js')).toBeUndefined()
+    expect(await resolve('/b%25.js')).toBe(fixture('b%.js'))
+  })
+
+  test('prefers the literal path', async () => {
+    const resolve = await createResolver()
+    expect(await resolve('./a%25.js')).toBe(fixture('a%25.js'))
+    expect(await resolve('./b%.js')).toBe(fixture('b%.js'))
+    expect(await resolve('./sub/space name.js')).toBe(
+      fixture('sub/space name.js'),
+    )
+  })
+
+  test('decodes only once', async () => {
+    const resolve = await createResolver()
+    expect(await resolve('./f%2525.js')).toBeUndefined()
+  })
+
+  test('does not decode encoded path separators', async () => {
+    const resolve = await createResolver()
+    expect(await resolve('./c%2Fd.js')).toBeUndefined()
+    expect(await resolve('./c%2fd.js')).toBeUndefined()
+  })
+})

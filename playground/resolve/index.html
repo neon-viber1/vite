@@ -215,6 +215,30 @@
 <h2>utf8-bom-package</h2>
 <p class="utf8-bom-package">fail</p>
 
+<h2>Percent-encoded import specifiers</h2>
+<p class="percent-encoded-pct">fail</p>
+<p class="percent-encoded-space">fail</p>
+<img class="percent-encoded-img" alt="percent-encoded asset" />
+<img class="percent-encoded-img-no-inline" alt="percent-encoded asset" />
+
+<script type="module">
+  import pctLogo from './percent-encoded/logo-10%25.png'
+  import pctLogoNoInline from './percent-encoded/logo-10%25.png?no-inline'
+  import pctMsg from './percent-encoded/pct-10%25.js'
+
+  function text(selector, text) {
+    document.querySelector(selector).textContent = text
+  }
+
+  text('.percent-encoded-pct', pctMsg)
+  document.querySelector('.percent-encoded-img').src = pctLogo
+  document.querySelector('.percent-encoded-img-no-inline').src = pctLogoNoInline
+
+  import('./percent-encoded/space%20dir/helper.js').then((mod) => {
+    text('.percent-encoded-space', mod.default)
+  })
+</script>
+
 <link rel="stylesheet" href="/style.css" />
 
 <script type="module">
