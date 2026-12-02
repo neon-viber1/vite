@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import {
   browserErrors,
   isBuild,
@@ -10,6 +10,7 @@ import {
   isServe,
   isWindows,
   page,
+  serverLogs,
   testDir,
   viteTestUrl,
 } from '~utils'
@@ -121,6 +122,52 @@ test('a js module can import another ts module using its corresponding js file n
 
 test('filename with dot', async () => {
   expect(await page.textContent('.dot')).toMatch('[success]')
+})
+
+describe('percent-encoded specifier', () => {
+  test('relative specifier with encoded percent', async () => {
+    expect(await page.textContent('.encoded-percent')).toBe(
+      '[success] percent encoded',
+    )
+  })
+
+  test('root-absolute specifier with encoded percent', async () => {
+    expect(await page.textContent('.encoded-percent-absolute')).toBe(
+      '[success] percent encoded',
+    )
+  })
+
+  test('query is preserved', async () => {
+    expect(await page.textContent('.encoded-percent-raw')).toBe(
+      "export default '[success] percent encoded'\n",
+    )
+  })
+
+  test('relative specifier with encoded space', async () => {
+    expect(await page.textContent('.encoded-space')).toBe(
+      '[success] space encoded',
+    )
+  })
+
+  test('asset', async () => {
+    const img = page.locator('.encoded-asset')
+    await vi.waitUntil(() =>
+      img.evaluate(
+        (el: HTMLImageElement) => el.complete && el.naturalWidth > 0,
+      ),
+    )
+    const src = await img.getAttribute('src')
+    expect(src).not.toMatch(/^data:/)
+    const res = await page.request.get(new URL(src!, page.url()).href)
+    expect(res.status()).toBe(200)
+  })
+
+  test('no resolve errors', () => {
+    const logs = serverLogs.join('\n')
+    expect(logs).not.toMatch('URI malformed')
+    expect(logs).not.toMatch('Malformed URI')
+    expect(logs).not.toMatch('Failed to resolve')
+  })
 })
 
 test.runIf(isWindows)('drive-relative path', async () => {

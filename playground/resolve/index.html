@@ -149,6 +149,13 @@
 <h2>Resolve file name containing dot</h2>
 <p class="dot">fail</p>
 
+<h2>Resolve percent-encoded specifier</h2>
+<p class="encoded-percent">fail</p>
+<p class="encoded-percent-absolute">fail</p>
+<p class="encoded-percent-raw">fail</p>
+<p class="encoded-space">fail</p>
+<p><img class="encoded-asset" alt="encoded asset" /></p>
+
 <h2>Resolve drive-relative path (Windows only)</h2>
 <p class="drive-relative">fail</p>
 
@@ -378,6 +385,18 @@
   // filename with dot
   import { bar } from './util/bar.util'
   text('.dot', bar())
+
+  import encodedPercentAbsolute from '/encoded-specifier/10%25-file.js'
+  // percent-encoded specifiers are decoded like URLs
+  import encodedPercent from './encoded-specifier/10%25-file.js'
+  import encodedPercentRaw from './encoded-specifier/10%25-file.js?raw'
+  import encodedAsset from './encoded-specifier/logo-10%25.svg?no-inline'
+  import encodedSpace from './encoded-specifier/space%20dir/helper.js'
+  text('.encoded-percent', encodedPercent)
+  text('.encoded-percent-absolute', encodedPercentAbsolute)
+  text('.encoded-percent-raw', encodedPercentRaw)
+  text('.encoded-space', encodedSpace)
+  document.querySelector('.encoded-asset').src = encodedAsset
 
   // browser field
   import main from '@vitejs/test-resolve-browser-field'

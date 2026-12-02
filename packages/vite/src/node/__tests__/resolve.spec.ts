@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import type { RolldownOutput } from 'rolldown'
 import { describe, expect, onTestFinished, test, vi } from 'vitest'
 import { build } from '../build'
 import type { EnvironmentOptions, InlineConfig } from '../config'
@@ -76,6 +77,120 @@ describe('import and resolveId', () => {
       'dir/index.default.js',
       expect.stringContaining('dir/index.module.js'),
     ])
+  })
+})
+
+describe('percent-encoded specifiers', () => {
+  const fixtureDir = normalizePath(
+    join(import.meta.dirname, 'fixtures/percent-encoded-specifier'),
+  )
+  const importer = `${fixtureDir}/entry.js`
+
+  async function createTestServer() {
+    const server = await createServer({
+      configFile: false,
+      root: fixtureDir,
+      logLevel: 'error',
+      optimizeDeps: {
+        noDiscovery: true,
+        include: [],
+      },
+      server: {
+        middlewareMode: true,
+        ws: false,
+      },
+    })
+    onTestFinished(() => server.close())
+    return server
+  }
+
+  for (const envName of ['client', 'ssr'] as const) {
+    describe(envName, () => {
+      async function resolve(id: string) {
+        const server = await createTestServer()
+        const resolved = await server.environments[
+          envName
+        ].pluginContainer.resolveId(id, importer)
+        return resolved?.id ?? null
+      }
+
+      test.for([
+        ['./10%25-file.js', '10%-file.js'],
+        ['/10%25-file.js', '10%-file.js'],
+        ['./space%20dir/helper.js', 'space dir/helper.js'],
+        ['./space dir/helper.js', 'space dir/helper.js'],
+        ['./10%-file.js', '10%-file.js'],
+        ['./10%25-file.js?raw', '10%-file.js?raw'],
+        ['./space%20dir/helper.js?url#hash', 'space dir/helper.js?url#hash'],
+      ])('resolves %s to %s', async ([id, expected]) => {
+        expect(await resolve(id)).toBe(`${fixtureDir}/${expected}`)
+      })
+
+      test('does not decode encoded path separators', async () => {
+        expect(await resolve('./sub%2Fhelper.js')).toBeNull()
+        expect(await resolve('./sub%2fhelper.js')).toBeNull()
+        expect(await resolve('./sub%5Chelper.js')).toBeNull()
+      })
+
+      test('does not throw on malformed escapes', async () => {
+        expect(await resolve('./missing%zz.js')).toBeNull()
+      })
+
+      test('does not decode bare specifiers', async () => {
+        expect(await resolve('space%20dir/helper.js')).toBeNull()
+      })
+    })
+  }
+
+  test('ssr dynamic import', async () => {
+    const server = await createTestServer()
+    const runner = createServerModuleRunner(server.environments.ssr, {
+      hmr: {
+        logger: false,
+      },
+      sourcemapInterceptor: false,
+    })
+    const mod = await runner.import('/entry.js')
+    expect((await mod.load()).default).toBe('test utils')
+  })
+
+  test('build', async () => {
+    const result = await build({
+      configFile: false,
+      root: fixtureDir,
+      logLevel: 'error',
+      build: {
+        write: false,
+        minify: false,
+        rolldownOptions: {
+          input: {
+            index: 'virtual:entry',
+          },
+        },
+      },
+      plugins: [
+        {
+          name: 'virtual-entry',
+          resolveId(id) {
+            if (id === 'virtual:entry') return `${fixtureDir}/virtual-entry.js`
+          },
+          load(id) {
+            if (id === `${fixtureDir}/virtual-entry.js`) {
+              return [
+                `import percent from './10%25-file.js'`,
+                `import space from './space%20dir/helper.js'`,
+                `import raw from './10%25-file.js?raw'`,
+                `console.log(percent, space, raw)`,
+              ].join('\n')
+            }
+          },
+        },
+      ],
+    })
+    const output = (result as RolldownOutput).output[0].code
+    expect(output).toContain(
+      `console.log("percent", "space", "export default 'percent'\\n")`,
+    )
   })
 })
 
