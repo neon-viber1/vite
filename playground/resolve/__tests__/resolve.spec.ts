@@ -318,6 +318,21 @@ test("Resolve doesn't interrupt page request with trailing query and .css", asyn
   expect(await page.textContent('h1')).toBe('Resolve')
 })
 
+test('percent-encoded relative import', async () => {
+  expect(await page.textContent('.percent-encoded-space')).toBe('space dir ok')
+  expect(await page.textContent('.percent-encoded-percent')).toBe('percent ok')
+})
+
+test('percent-encoded relative dynamic import', async () => {
+  await expect
+    .poll(() => page.textContent('.percent-encoded-dynamic'))
+    .toBe('space dir ok')
+})
+
+test('relative import with a raw space', async () => {
+  expect(await page.textContent('.raw-space')).toBe('space dir ok')
+})
+
 test('resolve non-normalized absolute path', async () => {
   expect(await page.textContent('.non-normalized')).toMatch('[success]')
 })

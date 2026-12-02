@@ -215,7 +215,32 @@
 <h2>utf8-bom-package</h2>
 <p class="utf8-bom-package">fail</p>
 
+<h2>Percent-encoded relative import</h2>
+<p class="percent-encoded-space">fail</p>
+<p class="percent-encoded-percent">fail</p>
+<p class="percent-encoded-dynamic">fail</p>
+
+<h2>Relative import with a raw space</h2>
+<p class="raw-space">fail</p>
+
 <link rel="stylesheet" href="/style.css" />
+
+<script type="module">
+  import percentMsg from './percent-encoded/file-10%25.js'
+  // import specifiers are URLs, so these refer to `space dir/helper.js`
+  // and `file-10%.js`
+  import spaceDirMsg from './percent-encoded/space%20dir/helper.js'
+  document.querySelector('.percent-encoded-space').textContent = spaceDirMsg
+  document.querySelector('.percent-encoded-percent').textContent = percentMsg
+  import('./percent-encoded/space%20dir/helper.js').then((mod) => {
+    document.querySelector('.percent-encoded-dynamic').textContent = mod.default
+  })
+</script>
+
+<script type="module">
+  import rawSpaceDirMsg from './percent-encoded/space dir/helper.js'
+  document.querySelector('.raw-space').textContent = rawSpaceDirMsg
+</script>
 
 <script type="module">
   import '@generated-content-virtual-file'

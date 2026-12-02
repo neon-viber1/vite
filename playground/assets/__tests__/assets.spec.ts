@@ -690,6 +690,30 @@ describe('unicode url', () => {
   })
 })
 
+describe('filename including percent', () => {
+  test('?url import with a percent-encoded specifier', async () => {
+    expect(await page.textContent('.percent-url')).toMatch(
+      isBundled
+        ? /^\/foo\/bar\/assets\/percent_?-[-\w]{8}\.png$/
+        : '/foo/bar/asset/percent%25.png',
+    )
+  })
+
+  test('image imported with a percent-encoded specifier loads', async () => {
+    await expect
+      .poll(() =>
+        page.$eval(
+          '.percent-encoded-asset',
+          (img: HTMLImageElement) => img.complete && img.naturalWidth,
+        ),
+      )
+      .toBeGreaterThan(0)
+    expect(serverLogs).not.toContainEqual(
+      expect.stringMatching(/URI malformed|Malformed URI/),
+    )
+  })
+})
+
 describe.runIf(isBuild)('encodeURI', () => {
   test('img src with encodeURI', async () => {
     const img = await page.$('.encodeURI')
