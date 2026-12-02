@@ -64,6 +64,7 @@ export default defineConfig(({ command }) => ({
       './self-accept-within-circular/index.html',
     ),
     path.resolve(import.meta.dirname, './css-deps/index.html'),
+    path.resolve(import.meta.dirname, './percent-path/index.html'),
   ],
   experimental: {
     hmrPartialAccept: true,

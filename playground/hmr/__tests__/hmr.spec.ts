@@ -1378,6 +1378,20 @@ if (!isBuild) {
     await expect.poll(() => el.textContent()).toMatch('2')
   })
 
+  test('hmr works for self-accepted module with % in its file name', async () => {
+    await page.goto(viteTestUrl + '/percent-path/index.html')
+    const el = page.locator('.percent-path')
+    await expect.poll(() => el.textContent()).toBe('initial')
+    const lastBrowserLogIndex = browserLogs.length
+    editFile('percent-path/file-10%.js', (code) =>
+      code.replace(`'initial'`, `'updated'` + ' '),
+    )
+    await expect.poll(() => el.textContent()).toBe('updated')
+    expect(browserLogs.slice(lastBrowserLogIndex)).not.toContainEqual(
+      expect.stringContaining('Failed to reload'),
+    )
+  })
+
   test('hmr works for self-accepted module within circular imported files', async () => {
     await page.goto(viteTestUrl + '/self-accept-within-circular/index.html')
     const el = page.locator('.self-accept-within-circular')

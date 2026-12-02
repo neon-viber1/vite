@@ -212,7 +212,15 @@
 <div>
   <code class="percent-url"></code>
   <img src="./asset/percent%25.png" />
+  <img class="percent-encoded-asset" />
 </div>
+<script type="module">
+  // `%25` is the percent-encoded form of `%` (refers to `percent%.png`)
+  import percentUrl from './asset/percent%25.png?url'
+  import percentAsset from './asset/percent%25.png'
+  document.querySelector('.percent-url').textContent = percentUrl
+  document.querySelector('.percent-encoded-asset').src = percentAsset
+</script>
 
 <h2>encodeURI for the address</h2>
 <div>
@@ -632,10 +640,6 @@
 
   import filenameIncludingSingleQuoteUrl from "./nested/with-single'quote.png"
   text('.filename-including-single-quote', filenameIncludingSingleQuoteUrl)
-
-  // TODO: is not supported yet (https://github.com/vitejs/vite/pull/16243)
-  // import percentUrl from './asset/percent%25.png?url'
-  // text('.percent-url', percentUrl)
 
   import cssUrl from './css/icons.css?url'
   text('.url-css', cssUrl)

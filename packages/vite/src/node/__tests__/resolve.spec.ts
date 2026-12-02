@@ -2,7 +2,10 @@ import { join } from 'node:path'
 import { describe, expect, onTestFinished, test, vi } from 'vitest'
 import { build } from '../build'
 import type { EnvironmentOptions, InlineConfig } from '../config'
-import { resolveSubpathImports } from '../plugins/resolve'
+import {
+  resolveSubpathImports,
+  tryDecodeSpecifierPath,
+} from '../plugins/resolve'
 import { createServer } from '../server'
 import { createServerModuleRunner } from '../ssr/runtime/serverModuleRunner'
 import { normalizePath } from '../utils'
@@ -23,6 +26,66 @@ for (const id of ['#hash#blocked', '#hash?blocked']) {
     ).toThrow(`Missing "${id}" specifier`)
   })
 }
+
+describe('tryDecodeSpecifierPath', () => {
+  test.for([
+    ['./a%20b.js', './a b.js'],
+    ['./logo-10%25.png?url', './logo-10%.png?url'],
+    ['./logo-10%25.png#hash', './logo-10%.png#hash'],
+    ['/src/%E3%83%86%E3%82%B9%E3%83%88.js', '/src/テスト.js'],
+    ['./a.js?q=%20', undefined],
+    ['./percent%file.js', undefined],
+    ['./100%.js', undefined],
+    ['./a%2Fb.js', undefined],
+    ['./a%2fb.js', undefined],
+    ['./a%5Cb.js', undefined],
+    ['./a%23b.js', undefined],
+    ['./a%3Fb.js', undefined],
+    ['./plain.js', undefined],
+  ] as const)('%s -> %s', ([id, expected]) => {
+    expect(tryDecodeSpecifierPath(id)).toBe(expected)
+  })
+})
+
+describe('percent-encoded specifiers', () => {
+  const fixtureDir = normalizePath(
+    join(import.meta.dirname, 'fixtures/percent-encoded'),
+  )
+  const importer = `${fixtureDir}/index.js`
+
+  async function resolve(id: string) {
+    const server = await createServer({
+      configFile: false,
+      root: fixtureDir,
+      logLevel: 'error',
+      optimizeDeps: { noDiscovery: true, include: [] },
+      server: { middlewareMode: true, ws: false },
+    })
+    onTestFinished(() => server.close())
+    return (
+      await server.environments.client.pluginContainer.resolveId(id, importer)
+    )?.id
+  }
+
+  test.for([
+    ['./space%20dir/helper.js', 'space dir/helper.js'],
+    ['./space dir/helper.js', 'space dir/helper.js'],
+    ['./file-10%25.js', 'file-10%.js'],
+    ['./file-10%25.js?raw', 'file-10%.js?raw'],
+    ['/space%20dir/helper.js', 'space dir/helper.js'],
+    [`${fixtureDir}/space%20dir/helper.js`, 'space dir/helper.js'],
+    // the literal path is preferred over the decoded one
+    ['./literal%20name.js', 'literal%20name.js'],
+    // `%` that does not start an escape sequence is only resolved literally
+    ['./100%.js', '100%.js'],
+  ] as const)('resolves %s to %s', async ([id, expected]) => {
+    expect(await resolve(id)).toBe(`${fixtureDir}/${expected}`)
+  })
+
+  test('does not resolve an undecodable path that does not exist', async () => {
+    expect(await resolve('./percent%file.js')).toBeUndefined()
+  })
+})
 
 describe('import and resolveId', () => {
   async function createTestServer() {

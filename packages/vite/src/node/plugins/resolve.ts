@@ -386,7 +386,64 @@ export function oxcResolvePlugin(
         return plugin
       },
     ),
+    percentDecodedResolvePlugin(),
   ]
+}
+
+const percentDecodedResolveFlag = 'vite:percent-decoded'
+// relative, root-relative or absolute (including Windows drive) path specifiers
+// that contain a `%` in the path part (before any `?` or `#`)
+const percentEncodedPathSpecifierRE =
+  /^(?:\.{1,2}[/\\]|[/\\]|[a-z]:[/\\])[^?#]*%/i
+const encodedSeparatorOrPostfixRE = /%(?:2f|5c|23|3f)/i
+
+/**
+ * Import specifiers are URLs, so `./foo%20bar.js` refers to `./foo bar.js` and
+ * `./logo-10%25.png` refers to `./logo-10%.png`. Returns the specifier with its
+ * path part percent-decoded, or `undefined` when there is nothing to decode or
+ * the path cannot be decoded safely to a file path.
+ */
+export function tryDecodeSpecifierPath(id: string): string | undefined {
+  const { file, postfix } = splitFileAndPostfix(id)
+  if (!file.includes('%')) return
+  // Like Node's `fileURLToPath`, do not decode encoded path separators.
+  // Encoded `#` and `?` are not decoded either as the decoded specifier
+  // would be split at them again.
+  if (encodedSeparatorOrPostfixRE.test(file)) return
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(file)
+  } catch {
+    // e.g. `./100%.js`, which is not a valid URL path
+    return
+  }
+  if (decoded === file) return
+  return decoded + postfix
+}
+
+/**
+ * Falls back to resolving the percent-decoded specifier when the literal one
+ * cannot be resolved. The literal specifier is tried first so that paths that
+ * already resolved keep resolving to the same file.
+ */
+function percentDecodedResolvePlugin(): Plugin {
+  return {
+    name: 'vite:resolve-percent-decoded',
+    resolveId: {
+      filter: { id: percentEncodedPathSpecifierRE },
+      async handler(id, importer, resolveOpts) {
+        if (resolveOpts.custom?.[percentDecodedResolveFlag]) return
+        const decoded = tryDecodeSpecifierPath(id)
+        if (decoded === undefined) return
+        return this.resolve(decoded, importer, {
+          kind: resolveOpts.kind,
+          isEntry: resolveOpts.isEntry,
+          attributes: resolveOpts.attributes,
+          custom: { ...resolveOpts.custom, [percentDecodedResolveFlag]: true },
+        })
+      },
+    },
+  }
 }
 
 function optimizerResolvePlugin(
