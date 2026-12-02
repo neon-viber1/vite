@@ -663,6 +663,17 @@ test('?url import', async () => {
   )
 })
 
+test('?url import with percent-encoded file name', async () => {
+  const url = await page.textContent('.percent-url')
+  expect(url).toMatch(
+    isBundled
+      ? /\/foo\/bar\/assets\/percent_-[-\w]{8}\.png/
+      : '/foo/bar/asset/percent%25.png',
+  )
+  const res = await fetch(new URL(url, viteTestUrl))
+  expect(res.status).toBe(200)
+})
+
 test(
   '?url import on css',
   bundledDevTodo(

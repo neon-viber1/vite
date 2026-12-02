@@ -155,6 +155,26 @@ if (!isBuild) {
     )
   })
 
+  test('self accept with percent in file name', async () => {
+    const el = page.locator('.percent-self-accept')
+    await expect.poll(() => el.textContent()).toBe('percent self accept 1')
+    await untilBrowserLogAfter(
+      () =>
+        editFile('percent%-self-accept.js', (code) =>
+          code.replace('percent self accept 1', 'percent self accept 2 '),
+        ),
+      [
+        '>>> vite:beforeUpdate -- update',
+        isBundledDev
+          ? '[vite] hot updated: playground-temp-serve-bundled/hmr/percent%-self-accept.js'
+          : '[vite] hot updated: /percent%-self-accept.js',
+        '>>> vite:afterUpdate -- update',
+      ],
+      true,
+    )
+    await expect.poll(() => el.textContent()).toBe('percent self accept 2 ')
+  })
+
   test('accept dep', async () => {
     const el = page.locator('.dep')
     await untilBrowserLogAfter(

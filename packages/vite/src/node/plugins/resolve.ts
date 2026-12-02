@@ -386,7 +386,57 @@ export function oxcResolvePlugin(
         return plugin
       },
     ),
+    percentEncodedSpecifierResolvePlugin(),
   ]
+}
+
+// relative (`./`, `../`) or root-absolute (`/`) specifiers with a `%` in the path part
+const percentEncodedPathSpecifierRE = /^(?:\.\.?[/\\]|\/)[^?#]*%/
+// Node.js rejects encoded path separators in file URLs, so do we
+const encodedPathSeparatorRE = /%(?:2f|5c)/i
+const percentEncodedSpecifierCustomKey = 'vite:resolve-percent-encoded'
+
+/**
+ * Import specifiers are URLs, so `./foo%20bar.js` refers to `./foo bar.js` in
+ * browsers and Node.js. This plugin runs after the resolve plugin and retries
+ * with the percent-decoded path only when the raw specifier did not resolve,
+ * so raw specifiers that work today (e.g. `./foo bar.js`) keep resolving to the
+ * same file.
+ */
+function percentEncodedSpecifierResolvePlugin(): Plugin {
+  return {
+    name: 'vite:resolve-percent-encoded',
+    resolveId: {
+      filter: { id: percentEncodedPathSpecifierRE },
+      async handler(id, importer, resolveOpts) {
+        // only decode once
+        if (resolveOpts.custom?.[percentEncodedSpecifierCustomKey]) return
+
+        const { file, postfix } = splitFileAndPostfix(id)
+        if (encodedPathSeparatorRE.test(file)) return
+
+        let decodedFile: string
+        try {
+          decodedFile = decodeURIComponent(file)
+        } catch {
+          // malformed escapes (e.g. a raw `%` in a file name) are not URL-encoded specifiers
+          return
+        }
+        if (decodedFile === file) return
+
+        return this.resolve(decodedFile + postfix, importer, {
+          kind: resolveOpts.kind,
+          isEntry: resolveOpts.isEntry,
+          attributes: resolveOpts.attributes,
+          custom: {
+            ...resolveOpts.custom,
+            [percentEncodedSpecifierCustomKey]: true,
+          },
+          skipSelf: true,
+        })
+      },
+    },
+  }
 }
 
 function optimizerResolvePlugin(

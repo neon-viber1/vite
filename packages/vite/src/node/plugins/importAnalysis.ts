@@ -63,6 +63,7 @@ import {
   isJSRequest,
   moduleListContains,
   normalizePath,
+  partialEncodeURIPath,
   prettifyUrl,
   removeImportQuery,
   removeTimestampQuery,
@@ -597,8 +598,13 @@ export function importAnalysisPlugin(config: ResolvedConfig): Plugin {
               resolved,
               start,
             )
+            // The dev server decodes request URLs, so a `%` in a file name
+            // (e.g. `./10%25.js` resolved to `10%.js`) must be encoded
+            // for the browser to request the same module. `base` is already encoded.
             const browserUrl = resolved
-              ? moduleUrlToBrowserUrl(moduleUrl, ssr ? '' : base)
+              ? ssr
+                ? moduleUrlToBrowserUrl(moduleUrl, '')
+                : moduleUrlToBrowserUrl(partialEncodeURIPath(moduleUrl), base)
               : specifier
             if (id != null) {
               environment.safeModulePaths.addId(id)

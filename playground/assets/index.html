@@ -633,9 +633,8 @@
   import filenameIncludingSingleQuoteUrl from "./nested/with-single'quote.png"
   text('.filename-including-single-quote', filenameIncludingSingleQuoteUrl)
 
-  // TODO: is not supported yet (https://github.com/vitejs/vite/pull/16243)
-  // import percentUrl from './asset/percent%25.png?url'
-  // text('.percent-url', percentUrl)
+  import percentUrl from './asset/percent%25.png?url'
+  text('.percent-url', percentUrl)
 
   import cssUrl from './css/icons.css?url'
   text('.url-css', cssUrl)
