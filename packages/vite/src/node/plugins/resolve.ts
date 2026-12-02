@@ -395,6 +395,7 @@ const percentDecodedResolveKey = 'vite:percent-decoded'
 /**
  * Import specifiers are URLs, so a file named `logo-10%.png` is imported as
  * `./logo-10%25.png` and `space dir/a.js` as `./space%20dir/a.js`.
+ * Only relative specifiers are handled.
  * This plugin is added after all other plugins, so the specifier is still
  * resolved as a literal path first by every plugin and only when that fails,
  * the specifier is resolved again with its path part decoded.
@@ -405,18 +406,14 @@ export function percentDecodedResolvePlugin(): Plugin {
     resolveId: {
       filter: { id: /%/ },
       async handler(id, importer, options) {
-        if (options.custom?.[percentDecodedResolveKey]) return
-
-        // only relative and root-relative URLs (not protocol-relative URLs,
-        // bare specifiers or absolute paths within root)
-        const { root } = this.environment.config
+        // Only relative specifiers are decoded. Root-relative ids can't be
+        // told apart from dev request URLs, which the server has already
+        // decoded once, and decoding those again would let a double-encoded
+        // request reach a different file than the one its URL names.
         if (
-          !relativePrefixRE.test(id) &&
-          !(
-            id[0] === '/' &&
-            id[1] !== '/' &&
-            !id.startsWith(withTrailingSlash(root))
-          )
+          !importer ||
+          options.custom?.[percentDecodedResolveKey] ||
+          !relativePrefixRE.test(id)
         ) {
           return
         }

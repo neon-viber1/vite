@@ -153,7 +153,9 @@ const hmrClient = new HMRClient(
     isWithinCircularImport,
   }) {
     const [acceptedPathWithoutQuery, query] = acceptedPath.split(`?`)
-    const moduleUrl = `${acceptedPathWithoutQuery}?${explicitImportRequired ? 'import&' : ''}t=${timestamp}${
+    // module URLs are decoded, so a literal `%` in a file name needs to be
+    // encoded, the same as the import URLs rewritten by import analysis
+    const moduleUrl = `${acceptedPathWithoutQuery.replace(/%/g, '%25')}?${explicitImportRequired ? 'import&' : ''}t=${timestamp}${
       query ? `&${query}` : ''
     }`
     const browserUrl = moduleUrlToBrowserUrl(moduleUrl, base)

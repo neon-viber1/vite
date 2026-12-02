@@ -119,6 +119,15 @@ if (!isBuild) {
     await expect.poll(() => el.textContent()).toMatch('3')
   })
 
+  test('self accept a module whose file name contains %', async () => {
+    const el = page.locator('.percent-encoded-self-accept')
+    await expect.poll(() => el.textContent()).toBe('percent 1')
+    editFile('percent-encoded/self-accept-10%.js', (code) =>
+      code.replace("'percent 1'", "'percent 2 '"),
+    )
+    await expect.poll(() => el.textContent()).toBe('percent 2 ')
+  })
+
   test('hot data persists across module instances', async () => {
     await untilBrowserLogAfter(
       () =>
