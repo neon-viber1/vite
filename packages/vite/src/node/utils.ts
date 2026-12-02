@@ -2098,6 +2098,30 @@ export function partialEncodeURIPath(uri: string): string {
   return filePath.replaceAll('%', '%25') + postfix
 }
 
+// `%2F` (and `%5C` on Windows) would turn into a path separator, `%23`, `%3F`
+// would turn into a hash or query, and `%00` into a null byte
+const unsafePercentEncodedRE = isWindows
+  ? /%(?:2f|5c|23|3f|00)/i
+  : /%(?:2f|23|3f|00)/i
+
+/**
+ * Decode the percent-encoded path part (without query or hash) of an import
+ * specifier, the way a URL path maps to a file name.
+ * e.g. `./logo-10%25.png` -> `./logo-10%.png`
+ *
+ * Returns `undefined` when there is nothing to decode, when the escape
+ * sequences are malformed, or when decoding would change the structure of
+ * the path rather than just a file or directory name.
+ */
+export function decodeSpecifierPath(path: string): string | undefined {
+  if (!path.includes('%') || unsafePercentEncodedRE.test(path)) return
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return
+  }
+}
+
 export function decodeURIIfPossible(input: string): string | undefined {
   try {
     return decodeURI(input)

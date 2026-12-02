@@ -381,3 +381,29 @@ describe.runIf(isServe)('HEAD request handling', () => {
     },
   )
 })
+
+describe('percent-encoded import specifiers', () => {
+  test('static import of a file name containing %', async () => {
+    expect(await page.textContent('.percent-encoded-pct')).toBe('pct ok')
+  })
+
+  test('dynamic import of a directory name containing a space', async () => {
+    await expect
+      .poll(() => page.textContent('.percent-encoded-space'))
+      .toBe('space ok')
+  })
+
+  test.each(['.percent-encoded-img', '.percent-encoded-img-no-inline'])(
+    'asset import of a file name containing a percent sign (%s)',
+    async (selector) => {
+      await expect
+        .poll(() =>
+          page.$eval(
+            selector,
+            (el: HTMLImageElement) => el.complete && el.naturalWidth,
+          ),
+        )
+        .toBeGreaterThan(0)
+    },
+  )
+})

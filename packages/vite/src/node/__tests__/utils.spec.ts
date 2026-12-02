@@ -15,6 +15,7 @@ import {
   asyncFlatten,
   bareImportRE,
   combineSourcemaps,
+  decodeSpecifierPath,
   extractHostnamesFromCerts,
   extractHostnamesFromSubjectAltName,
   flattenId,
@@ -1578,5 +1579,31 @@ describe('resolveServerUrls', () => {
 
     expect(result.network).toStrictEqual(['http://10.0.0.5:3000/'])
     expect(result.networkInterfaceNames).toStrictEqual([undefined])
+  })
+})
+
+describe('decodeSpecifierPath', () => {
+  test.each([
+    ['./logo-10%25.png', './logo-10%.png'],
+    ['./space%20dir/helper.js', './space dir/helper.js'],
+    ['/nested/%E3%81%82.js', '/nested/\u3042.js'],
+    ['./a%2Fb.js', undefined],
+    ['./a%2fb.js', undefined],
+    ['./a%23b.js', undefined],
+    ['./a%3Fb.js', undefined],
+    ['./a%00b.js', undefined],
+    ['./percent%file.js', undefined],
+    ['./plain.js', undefined],
+  ])('%s -> %s', (input, expected) => {
+    expect(decodeSpecifierPath(input)).toBe(expected)
+  })
+
+  test('encoded backslash', () => {
+    expect(decodeSpecifierPath('./a%5Cb.js')).toBe(
+      isWindows ? undefined : './a\\b.js',
+    )
+    expect(decodeSpecifierPath('./a%5cb.js')).toBe(
+      isWindows ? undefined : './a\\b.js',
+    )
   })
 })

@@ -3,7 +3,10 @@ import type { PartialResolvedId } from 'rolldown'
 import type { PartialEnvironment } from './baseEnvironment'
 import type { ResolvedConfig } from './config'
 import type { Environment } from './environment'
-import { oxcResolvePlugin } from './plugins/resolve'
+import {
+  oxcResolvePlugin,
+  percentDecodedResolvePlugin,
+} from './plugins/resolve'
 import type { InternalResolveOptions } from './plugins/resolve'
 import type { EnvironmentPluginContainer } from './server/pluginContainer'
 import { createEnvironmentPluginContainer } from './server/pluginContainer'
@@ -76,6 +79,7 @@ export function createIdResolver(
             environment.config,
             true,
           ),
+          percentDecodedResolvePlugin(),
         ],
         undefined,
         false,

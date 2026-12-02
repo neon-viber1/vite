@@ -391,3 +391,117 @@ describe('alias replacement with $ patterns', () => {
     )
   })
 })
+
+describe('percent-encoded specifiers', () => {
+  const fixtureDir = join(import.meta.dirname, 'fixtures/percent-encoded')
+  const importer = normalizePath(join(fixtureDir, 'entry.js'))
+
+  async function createResolver() {
+    const server = await createServer({
+      configFile: false,
+      root: fixtureDir,
+      logLevel: 'error',
+      optimizeDeps: {
+        noDiscovery: true,
+        include: [],
+      },
+      server: {
+        middlewareMode: true,
+        ws: false,
+      },
+    })
+    onTestFinished(() => server.close())
+    return async (id: string) =>
+      (await server.environments.client.pluginContainer.resolveId(id, importer))
+        ?.id
+  }
+
+  const fixture = (file: string) => normalizePath(join(fixtureDir, file))
+
+  test('resolves the decoded path when the literal path does not exist', async () => {
+    const resolve = await createResolver()
+    expect(await resolve('./b%25.js')).toBe(fixture('b%.js'))
+    expect(await resolve('./b%25.js?query#hash')).toBe(
+      fixture('b%.js') + '?query#hash',
+    )
+    expect(await resolve('./sub/space%20name.js')).toBe(
+      fixture('sub/space name.js'),
+    )
+    expect(await resolve('./sub%2Fspace%20name.js')).toBeUndefined()
+    expect(await resolve('../percent-encoded/b%25.js')).toBe(fixture('b%.js'))
+  })
+
+  test('prefers the literal path', async () => {
+    const resolve = await createResolver()
+    expect(await resolve('./a%25.js')).toBe(fixture('a%25.js'))
+    expect(await resolve('./b%.js')).toBe(fixture('b%.js'))
+    expect(await resolve('./sub/space name.js')).toBe(
+      fixture('sub/space name.js'),
+    )
+  })
+
+  test('decodes only once', async () => {
+    const resolve = await createResolver()
+    expect(await resolve('./f%2525.js')).toBeUndefined()
+  })
+
+  test('does not decode root-relative ids', async () => {
+    const server = await createServer({
+      configFile: false,
+      root: fixtureDir,
+      logLevel: 'error',
+      optimizeDeps: { noDiscovery: true, include: [] },
+      server: { middlewareMode: true, ws: false },
+    })
+    onTestFinished(() => server.close())
+    const { pluginContainer } = server.environments.client
+    expect(await pluginContainer.resolveId('/b%25.js')).toBeNull()
+    expect(await pluginContainer.resolveId('/b%25.js', importer)).toBeNull()
+    expect((await pluginContainer.resolveId('/b%.js'))?.id).toBe(
+      fixture('b%.js'),
+    )
+  })
+
+  test('double-encoded request URLs are not decoded again', async () => {
+    const server = await createServer({
+      configFile: false,
+      root: fixtureDir,
+      logLevel: 'silent',
+      optimizeDeps: { noDiscovery: true, include: [] },
+      server: {
+        ws: false,
+        fs: { deny: ['**/secret.js'] },
+      },
+    })
+    onTestFinished(() => server.close())
+    await server.listen()
+    const baseUrl = server.resolvedUrls!.local[0]
+    const request = async (url: string) => {
+      const res = await fetch(new URL(url, baseUrl), {
+        headers: { accept: '*/*' },
+      })
+      return { status: res.status, body: await res.text() }
+    }
+
+    // `/b%25.js` is the URL of `b%.js`
+    expect(await request('/b%25.js')).toMatchObject({ status: 200 })
+    // `/b%2525.js` is the URL of `b%25.js`, which does not exist
+    expect((await request('/b%2525.js')).status).toBe(404)
+    // `/secr%2565t.js` is the URL of `secr%65t.js`, not of the denied `secret.js`
+    for (const url of [
+      '/secret.js?raw',
+      '/secr%2565t.js?raw',
+      '/secr%2565t.js',
+    ]) {
+      const res = await request(url)
+      expect(res.status).not.toBe(200)
+      expect(res.body).not.toContain("'secret'")
+    }
+  })
+
+  test('does not decode encoded path separators', async () => {
+    const resolve = await createResolver()
+    expect(await resolve('./c%2Fd.js')).toBeUndefined()
+    expect(await resolve('./c%2fd.js')).toBeUndefined()
+  })
+})
